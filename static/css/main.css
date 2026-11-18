@@ -624,6 +624,57 @@ main { flex: 1; }
 .ts-shell.ts-shell--collapsed .ts-rail__brand .lbl { display: none; }
 .ts-shell.ts-shell--collapsed .ts-rail__toggle-icon { transform: rotate(180deg); }
 
+/* La barra va en dos grupos (ver secret/_shell.html): la franja de arriba
+   (marca, "Cerrar maletín", "Ocultar") y las pestañas. Por defecto los dos
+   son display:contents y "order" los deja en el orden de siempre, en una
+   sola línea. */
+.ts-shell { container: ts-shell / inline-size; }
+.ts-rail__top,
+.ts-rail__tabs { display: contents; }
+.ts-rail__brand { order: 0; }
+.ts-rail__tabs > .ts-rail__tab { order: 1; }
+.ts-rail__lock-form { order: 2; display: flex; margin: 0 0 0 auto; }
+.ts-rail__toggle { order: 3; }
+
+/* Tableta: cuando la barra no cabe en una línea (necesita ~1060px) se
+   partía en dos filas descolocadas. Aquí la marca y las acciones suben a
+   una franja propia y las pestañas ocupan columnas del mismo ancho, con el
+   icono encima del nombre. Se decide por el ancho de la barra, no de la
+   pantalla, para que también valga con temas de letra más ancha. En móvil
+   (<=640px) sigue deslizándose en una línea como antes. */
+@media (min-width: 641px) {
+    @container ts-shell (max-width: 1120px) {
+        .ts-rail { display: block; padding: 0; }
+        .ts-rail__top {
+            display: flex;
+            align-items: center;
+            gap: calc(var(--space-unit) * 1);
+            padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 3);
+            border-bottom: 1px solid var(--color-border);
+        }
+        .ts-rail__brand { margin-right: auto; padding-right: 0; border-right: 0; }
+        .ts-rail__lock-form { margin-left: 0; }
+        .ts-rail__top .ts-rail__tab { font-size: .85rem; padding-block: calc(var(--space-unit) * 1); }
+        .ts-rail__tabs {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            gap: calc(var(--space-unit) * 1);
+            padding: calc(var(--space-unit) * 2);
+        }
+        .ts-rail__tabs .ts-rail__tab {
+            flex-direction: column;
+            justify-content: center;
+            gap: calc(var(--space-unit) * .5);
+            padding: calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1);
+            min-width: 0;
+            text-align: center;
+        }
+        .ts-rail__tabs .ts-rail__tab .ic { font-size: 1.2rem; }
+        .ts-rail__tabs .ts-rail__tab .lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    }
+}
+
 .ts-content { padding: calc(var(--space-unit) * 5); min-width: 0; }
 @media (max-width: 640px) { .ts-content { padding: calc(var(--space-unit) * 4) calc(var(--space-unit) * 3); } }
 /* Pestañas de contenido más corto (Buscar) -- .wrap--narrow no vale aquí
