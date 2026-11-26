@@ -1290,6 +1290,9 @@ class ExportExcelTests(TestCase):
         saved.sublists.add(sublist)
 
         ReleaseEvent.objects.create(user=user, movie=movie, date=date(2026, 1, 5), note="Estreno")
+        otra = Movie.objects.create(tmdb_id=2, title="Heat", year="1995")
+        ReleaseEvent.objects.create(user=user, movie=otra, date=date(2026, 1, 5))
+        CalendarDayNote.objects.create(user=user, date=date(2026, 2, 1), note="Día sin pelis")
 
         Product.objects.create(name="Taza Bygui", description="Con el logo.", price="12.50", url="https://example.com/taza")
 
@@ -1307,16 +1310,19 @@ class ExportExcelTests(TestCase):
         self.assertEqual(
             wb.sheetnames,
             [
-                "Calendario", "Calendario - películas", "Top Secret", "Guardadas", "Tablón de fotos", "Tienda",
+                "Calendario", "Top Secret", "Guardadas", "Tablón de fotos", "Tienda",
                 "Imprescindibles y sugeridas", "Ideas de artículos", "Frases favoritas", "Apuntes personales",
             ],
         )
 
+        # Una fila por película, cada una con su día y el comentario del día
+        # compartido entre las películas de esa fecha.
         calendar_rows = list(wb["Calendario"].iter_rows(values_only=True))
-        self.assertIn((str(user), "05/01/2026", "Maratón de Navidad"), calendar_rows)
-
-        calendar_movies_rows = list(wb["Calendario - películas"].iter_rows(values_only=True))
-        self.assertIn((str(user), "05/01/2026", "Drive", "Estreno"), calendar_movies_rows)
+        self.assertEqual(calendar_rows[0], ("Usuario", "Fecha", "Película/Serie", "Nota", "Comentario del día"))
+        self.assertIn((str(user), "05/01/2026", "Drive", "Estreno", "Maratón de Navidad"), calendar_rows)
+        self.assertIn((str(user), "05/01/2026", "Heat", None, "Maratón de Navidad"), calendar_rows)
+        self.assertIn((str(user), "01/02/2026", None, None, "Día sin pelis"), calendar_rows)
+        self.assertEqual(len(calendar_rows), 4)
 
         secret_rows = list(wb["Top Secret"].iter_rows(values_only=True))
         self.assertIn(("El Exorcista", 9.5, "Terror", "Un clásico.", None), secret_rows)

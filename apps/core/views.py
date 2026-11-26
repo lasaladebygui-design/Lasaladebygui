@@ -234,26 +234,32 @@ def export_excel(request):
 
     wb = Workbook()
 
-    # Una única fila por (usuario, fecha): el comentario libre del día
-    # (CalendarDayNote) y el estreno/película puesta ese día (ReleaseEvent)
-    # se juntan aquí en vez de en dos hojas separadas, porque en la práctica
-    # son la misma cosa vista desde el calendario personal de cada usuario.
-    calendar_rows = {}
-    for note in CalendarDayNote.objects.select_related("user").order_by("user__username", "date"):
-        key = (str(note.user), note.date)
-        calendar_rows.setdefault(key, {"movies": [], "comment": ""})
-        calendar_rows[key]["comment"] = note.note
-    for event in ReleaseEvent.objects.select_related("user", "movie").order_by("user__username", "date"):
-        key = (str(event.user), event.date)
-        calendar_rows.setdefault(key, {"movies": [], "comment": ""})
-        label = event.movie.title if not event.note else f"{event.movie.title} ({event.note})"
-        calendar_rows[key]["movies"].append(label)
+    # Una fila por película/serie puesta en el calendario (ReleaseEvent),
+    # con su día y su nota, y el comentario libre de ese día
+    # (CalendarDayNote) repetido en cada película de esa fecha: el
+    # comentario es del día, así que lo comparten todas las que caen en él.
+    # Los días con comentario pero sin ninguna película salen igual, con la
+    # columna de película vacía, para no perder el comentario.
+    day_comments = {
+        (note.user_id, note.date): (str(note.user), note.note)
+        for note in CalendarDayNote.objects.select_related("user")
+    }
+    calendar_rows = []
+    days_with_movies = set()
+    for event in ReleaseEvent.objects.select_related("user", "movie"):
+        key = (event.user_id, event.date)
+        days_with_movies.add(key)
+        comment = day_comments.get(key, (None, ""))[1]
+        calendar_rows.append((str(event.user), event.date, event.movie.title, event.note, comment))
+    for key, (username, comment) in day_comments.items():
+        if key not in days_with_movies:
+            calendar_rows.append((username, key[1], "", "", comment))
 
     ws_calendar = wb.active
     ws_calendar.title = "Calendario"
-    ws_calendar.append(["Usuario", "Fecha", "Película/Serie", "Comentario"])
-    for (username, date), data in sorted(calendar_rows.items(), key=lambda kv: (kv[0][0], kv[0][1])):
-        ws_calendar.append([username, date.strftime("%d/%m/%Y"), ", ".join(data["movies"]), data["comment"]])
+    ws_calendar.append(["Usuario", "Fecha", "Película/Serie", "Nota", "Comentario del día"])
+    for username, day, title, note, comment in sorted(calendar_rows, key=lambda r: (r[0], r[1], r[2].lower())):
+        ws_calendar.append([username, day.strftime("%d/%m/%Y"), title, note, comment])
 
     ws_secret = wb.create_sheet("Top Secret")
     ws_secret.append(["Nombre", "Nota", "Listas", "Comentario", "Estado (series)"])
